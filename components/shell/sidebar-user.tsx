@@ -1,4 +1,4 @@
-import { config } from "@/config";
+import { config, isSelfHosted } from "@/config";
 import { DEV_USER_NAMES } from "@/lib/auth/providers/dev";
 import type { Member } from "@/lib/orgs";
 
@@ -7,6 +7,18 @@ import { OrgSwitcher } from "./org-switcher";
 /** The signed-in user and the workspace on screen, with the menu to switch. */
 export function SidebarUser({ member, compact = false }: { member: Member; compact?: boolean }) {
   const { env, auth } = config();
+  if (isSelfHosted()) {
+    return (
+      <div className="flex min-w-0 flex-col gap-1 px-2 pb-2 text-xs">
+        {!compact && <span className="truncate text-muted-foreground">{member.user.email}</span>}
+        <form method="post" action="/api/session">
+          <button type="submit" name="action" value="sign-out" title="Sign out" className="rounded py-1 text-muted-foreground hover:text-foreground">
+            {compact ? "Exit" : "Sign out"}
+          </button>
+        </form>
+      </div>
+    );
+  }
   return (
     <OrgSwitcher
       email={member.user.email}

@@ -10,7 +10,7 @@ import {
 } from "@openuidev/server";
 import { parseMessage } from "@openuidev/lang-core";
 
-import { config, secrets } from "@/config";
+import { config, isSelfHosted, secrets } from "@/config";
 import { getDb } from "@/lib/db";
 import { getGate } from "@/lib/plans";
 import { logError } from "@/lib/log";
@@ -30,6 +30,7 @@ let service: DashboardService | undefined;
 
 /** OpenUI Cloud, as configured: its API and the THESYS_API_KEY secret. */
 export function getOpenUI(): OpenUIClient {
+  if (isSelfHosted()) throw new Error("OpenUI Cloud is disabled in self-hosted mode");
   client ??= new OpenUIClient({ apiKey: secrets.thesysApiKey(), baseUrl: config().openui.apiUrl });
   return client;
 }
@@ -121,6 +122,7 @@ export async function deleteAppDashboardsInCloud(userId: string, appId: string):
  * couldn't be shared.
  */
 export async function shareDashboardsWithApp(appId: string, artifactIds: string[]): Promise<boolean> {
+  if (isSelfHosted()) return true;
   const groups = appGroups(appId);
   const results = await Promise.allSettled(
     artifactIds.map(async (artifactId) => {
@@ -140,6 +142,7 @@ export async function shareDashboardsWithApp(appId: string, artifactIds: string[
  * Returns false if any couldn't be deleted.
  */
 export async function deleteDashboardsInCloud(artifactIds: string[]): Promise<boolean> {
+  if (isSelfHosted()) return true;
   const results = await Promise.allSettled(
     artifactIds.map((artifactId) =>
       getOpenUI()

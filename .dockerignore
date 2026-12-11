@@ -1,0 +1,10 @@
+.git
+.next
+node_modules
+.pnpm-store
+.env*
+*.pem
+*.tsbuildinfo
+coverage
+tests
+lib/dashboards/generated

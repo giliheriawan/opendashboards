@@ -3,6 +3,8 @@ import type { Metadata } from "next";
 import { notFound } from "next/navigation";
 import { Suspense } from "react";
 
+import { isSelfHosted } from "@/config";
+
 import { AddAppConnection } from "@/components/apps/add-app-connection";
 import { AppMenu } from "@/components/apps/app-menu";
 import { ShareApp } from "@/components/apps/share-app";
@@ -49,12 +51,13 @@ async function AppView({ params, children }: { params: Params; children: React.R
   if (!app || app.orgId !== orgId) notFound();
   const user = await requireKnownUser();
   const { facts } = app;
+  const local = isSelfHosted();
   const connections = can("app", "addConnection", facts) ? await getConnectionService().list({ userId: user.id, orgId: app.orgId }) : [];
   const inApp = new Set(app.connections.map((connection) => connection.id));
-  const guests = can("guest", "view", facts) ? await getAppService().guests(user.id, app.id) : [];
-  const teammates = can("appSharing", "view", facts) ? await getAppService().teammates(user.id, app.id) : [];
+  const guests = !local && can("guest", "view", facts) ? await getAppService().guests(user.id, app.id) : [];
+  const teammates = !local && can("appSharing", "view", facts) ? await getAppService().teammates(user.id, app.id) : [];
   // Whoever can share the app is a member of its workspace.
-  const workspace = can("appSharing", "view", facts) ? (await memberOf(app.orgId))?.orgName : null;
+  const workspace = !local && can("appSharing", "view", facts) ? (await memberOf(app.orgId))?.orgName : null;
 
   return (
     <>
@@ -65,6 +68,7 @@ async function AppView({ params, children }: { params: Params; children: React.R
       key={app.id}
       appId={app.id}
       name={app.name}
+      local={local}
       badges={
         <>
           {/* A guest sees the app, not what the workspace is connected to. */}
@@ -90,7 +94,7 @@ async function AppView({ params, children }: { params: Params; children: React.R
       menu={
         can("app", "update", facts) && (
           <>
-            {can("appSharing", "update", facts) && (
+            {!local && can("appSharing", "update", facts) && (
             <ShareApp
               app={{ id: app.id, name: app.name, teamAccess: app.teamAccess }}
               workspace={workspace ?? "your workspace"}
@@ -112,6 +116,7 @@ async function AppView({ params, children }: { params: Params; children: React.R
         can("app", "build", facts) && (
           <BuildChat
             appId={app.id}
+            local={local}
             dashboards={app.dashboards.map(({ id, artifactId }) => ({ id, artifactId }))}
             hasPendingPrompt={Boolean(app.pendingPrompt)}
           />

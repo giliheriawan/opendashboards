@@ -4,7 +4,7 @@ import type { ConnectionOptions } from "node:tls";
 
 import pg from "pg";
 
-import { config as appConfig } from "@/config";
+import { config as appConfig, isSelfHosted } from "@/config";
 import { createGuardedSocket } from "@/lib/net/guarded-socket";
 
 import type { QueryResult } from "../types";
@@ -13,6 +13,20 @@ import { flavorOf, type PostgresConfig, type SslMode } from "./catalog";
 import { PostgresError, toPostgresError } from "./errors";
 
 export type PostgresTarget = PostgresConfig & { password: string };
+
+function configuredEndpoint(target: PostgresTarget, list: string | undefined): boolean {
+  const host = target.host.toLowerCase().replace(/\.$/, "");
+  const address = host.includes(":") ? `[${host}]` : host;
+  return list?.toLowerCase().split(",").some((endpoint) => endpoint.trim() === `${address}:${target.port}`) ?? false;
+}
+
+function isPrivateSource(target: PostgresTarget): boolean {
+  return isSelfHosted() && configuredEndpoint(target, process.env.POSTGRES_PRIVATE_SOURCES);
+}
+
+function usesPlaintext(target: PostgresTarget): boolean {
+  return isPrivateSource(target) && configuredEndpoint(target, process.env.POSTGRES_PLAINTEXT_SOURCES);
+}
 
 export type PostgresCheck = {
   /** e.g. "16.4". */
@@ -76,7 +90,7 @@ export function postgresClientConfig(target: PostgresTarget): pg.ClientConfig {
     database: target.database,
     user: target.user,
     password: () => target.password,
-    ssl: sslOptions(target.sslMode),
+    ssl: usesPlaintext(target) ? false : sslOptions(target.sslMode),
     connectionTimeoutMillis: appConfig().postgres.connectTimeoutMs,
     query_timeout: appConfig().postgres.statementTimeoutMs + 2_000,
     application_name: "opendashboards",
@@ -89,7 +103,8 @@ export function postgresClientConfig(target: PostgresTarget): pg.ClientConfig {
  * lib/net/guarded-socket.ts), and TLS follows the SSL mode.
  */
 async function withReadOnly<T>(target: PostgresTarget, fn: (client: pg.Client) => Promise<T>): Promise<T> {
-  const client = new pg.Client({ ...postgresClientConfig(target), stream: () => createGuardedSocket() });
+  const policy = usesPlaintext(target) ? "private" : isPrivateSource(target) ? "public-or-private" : "public";
+  const client = new pg.Client({ ...postgresClientConfig(target), stream: () => createGuardedSocket(policy) });
   // A dropped connection emits 'error' on the client; without a listener it would crash the process.
   client.on("error", () => {});
 

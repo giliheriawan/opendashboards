@@ -18,6 +18,43 @@
   <a href="https://github.com/thesysdev/opendashboards/stargazers"><img src="https://img.shields.io/github/stars/thesysdev/opendashboards?style=flat&color=black" alt="GitHub stars" /></a>
 </p>
 
+## Self-host with Portainer
+
+This fork adds a single-owner deployment for Docker Standalone. OpenDashboards builds PostgreSQL dashboards through your CLIProxyAPI instance and stores dashboards, chats, and encrypted connection credentials in the stack’s PostgreSQL volume. Saved dashboards refresh directly from the reporting database and work when CLIProxyAPI is offline.
+
+1. In Portainer, select your **Docker Standalone** environment and open **Stacks → Add stack → Git Repository**.
+2. Use `https://github.com/giliheriawan/opendashboards.git`, reference `refs/heads/codex/portainer-self-host`, and Compose path `compose.portainer.yml`. Portainer builds the app from the fork and starts both services.
+3. Set the environment variables below in Portainer. Deploy the stack, open `APP_ORIGIN`, and sign in with `OWNER_PASSWORD`.
+4. Open **Data Connections**, add a PostgreSQL source with a dedicated read-only user, and select **Build**. Ask for a dashboard with a chart, a table, and a filter. Ask for changes in the Build panel. Use **Refresh** to query the current source data.
+
+| Portainer variable | Value |
+| --- | --- |
+| `APP_ORIGIN` | The exact browser-facing origin with no trailing slash, for example `https://dashboards.example.net`. Local testing can use `http://localhost:3000`. Use HTTPS for remote access so browser chat works. |
+| `OWNER_EMAIL` | The email shown for your local owner account. |
+| `OWNER_PASSWORD` | A long, unique password of 16–512 characters. Only this owner can sign in. |
+| `POSTGRES_PASSWORD` | A generated password for the stack database. Used when PostgreSQL first initializes its volume. |
+| `SESSION_SECRET` | Generate with `openssl rand -hex 32`. |
+| `DATA_ENCRYPTION_KEY` | Generate separately with `openssl rand -hex 32`. Keep it with your database backup. |
+| `LLM_BASE_URL` | An OpenAI-compatible address the dashboard container can reach, for example `http://host.docker.internal:8317/v1` when CLIProxyAPI runs on the Docker host, or `http://192.168.1.50:8317/v1` for a proxy on your LAN. |
+| `LLM_MODEL` | A name or alias exposed by CLIProxyAPI. Pick a route that supports streaming Chat Completions and function tool calls. |
+| `LLM_API_KEY` | The optional CLIProxyAPI client key from its `api-keys` list. |
+| `DASHBOARD_BIND_IP` | Defaults to `127.0.0.1` for access through a reverse proxy running on the Docker host. Set the bind address that your HTTPS reverse proxy can reach when it runs elsewhere. |
+| `DASHBOARD_PORT` | Defaults to `3000`. Set a different host port if it is in use. |
+| `POSTGRES_PRIVATE_SOURCES` | Comma-separated reporting endpoints allowed to resolve to private IP addresses, such as `192.168.1.40:5432`. Public PostgreSQL sources work with TLS. |
+| `POSTGRES_PLAINTEXT_SOURCES` | Optional subset of those private endpoints for trusted databases that only accept plaintext connections. Leave empty for TLS. |
+
+CLIProxyAPI runs separately. From Docker, `localhost` points at the dashboard container, so use a host or network address reachable from that container. Configure the HTTPS reverse proxy to preserve the public host and stream responses without buffering. Build sends prompts, recent chat context, and reporting schema metadata to CLIProxyAPI, which forwards requests to the configured model. Dashboard query results are served from PostgreSQL to your browser.
+
+The PostgreSQL service in this stack stores the app’s own records. Add the database you want to report on using **Data Connections**. The app database hostname is reserved for application storage.
+
+### Update and back up
+
+- Keep the Portainer stack name and named volume during redeploys. The app applies pending PostgreSQL migrations at startup.
+- Back up the PostgreSQL database and retain the same `DATA_ENCRYPTION_KEY`. For example, run `docker exec <postgres-container> pg_dump -U opendashboards -Fc opendashboards > opendashboards.dump` on the Docker host.
+- If rotating the PostgreSQL password, update the role password inside PostgreSQL and the matching Portainer variable. Updating the variable by itself only affects initialization of a new volume.
+
+The rest of this README describes the upstream hosted edition and development setup.
+
 ## What is OpenDashboards
 
 Connect your databases and tools, ask a question in plain words, and get a live, interactive

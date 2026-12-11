@@ -1,5 +1,7 @@
 import "server-only";
 
+import { isSelfHosted } from "@/config";
+
 import { PostHog } from "posthog-node";
 
 // Thesys' PostHog project, shared with openui.com and the Thesys console, through
@@ -18,6 +20,6 @@ let client: PostHog | undefined;
 
 /** The server's PostHog client, on our production deployment only (lib/analytics). */
 export function posthogClient(): PostHog | undefined {
-  if (!POSTHOG_KEY || process.env.VERCEL_ENV !== "production") return undefined;
+  if (isSelfHosted() || !POSTHOG_KEY || process.env.VERCEL_ENV !== "production") return undefined;
   return (client ??= new PostHog(POSTHOG_KEY, { host: POSTHOG_HOST }));
 }

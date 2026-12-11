@@ -1,0 +1,47 @@
+services:
+  dashboard:
+    build: .
+    restart: unless-stopped
+    environment:
+      APP_ORIGIN: "${APP_ORIGIN:?Set the address used to open OpenDashboards}"
+      OWNER_EMAIL: "${OWNER_EMAIL:?Set the owner email}"
+      OWNER_PASSWORD: "${OWNER_PASSWORD:?Set the owner password}"
+      SESSION_SECRET: "${SESSION_SECRET:?Generate a session secret}"
+      DATA_ENCRYPTION_KEY: "${DATA_ENCRYPTION_KEY:?Generate a separate data encryption key}"
+      POSTGRES_PASSWORD: "${POSTGRES_PASSWORD:?Set the database password}"
+      POSTGRES_PRIVATE_SOURCES: "${POSTGRES_PRIVATE_SOURCES:-}"
+      POSTGRES_PLAINTEXT_SOURCES: "${POSTGRES_PLAINTEXT_SOURCES:-}"
+      LLM_BASE_URL: "${LLM_BASE_URL:?Set the CLIProxyAPI base URL}"
+      LLM_MODEL: "${LLM_MODEL:?Set the CLIProxyAPI model name or alias}"
+      LLM_API_KEY: "${LLM_API_KEY:-}"
+    depends_on:
+      postgres:
+        condition: service_healthy
+    extra_hosts:
+      - "host.docker.internal:host-gateway"
+    ports:
+      - "${DASHBOARD_BIND_IP:-127.0.0.1}:${DASHBOARD_PORT:-3000}:3000"
+    healthcheck:
+      test: ["CMD", "node", "-e", "fetch('http://127.0.0.1:3000/api/health').then(r => { if (!r.ok) process.exit(1) }).catch(() => process.exit(1))"]
+      interval: 15s
+      timeout: 5s
+      retries: 5
+      start_period: 20s
+
+  postgres:
+    image: postgres:17-alpine
+    restart: unless-stopped
+    environment:
+      POSTGRES_DB: opendashboards
+      POSTGRES_USER: opendashboards
+      POSTGRES_PASSWORD: "${POSTGRES_PASSWORD:?Set the database password}"
+    volumes:
+      - postgres-data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -h 127.0.0.1 -U opendashboards -d opendashboards"]
+      interval: 5s
+      timeout: 3s
+      retries: 20
+
+volumes:
+  postgres-data:

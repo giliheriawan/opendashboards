@@ -1,3 +1,4 @@
+import { isSelfHosted } from "@/config";
 import { getThreadService } from "@/lib/apps";
 import { ownsConversation } from "@/lib/apps/cloud-threads";
 import { registerThreadSchema } from "@/lib/apps/schemas";
@@ -20,7 +21,7 @@ export const POST = route<Ctx>(async (request, user, { params }) => {
   const { appId } = await params;
   const input = await readJson(request);
   const parsed = registerThreadSchema.safeParse(input);
-  if (parsed.success && !(await ownsConversation(user.id, parsed.data.threadId))) {
+  if (!isSelfHosted() && parsed.success && !(await ownsConversation(user.id, parsed.data.threadId))) {
     throw new HttpError(404, "Conversation not found");
   }
   return respond(await getThreadService().register(user.id, appId, input));

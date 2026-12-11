@@ -1,7 +1,16 @@
+import { isSelfHosted } from "@/config";
 import { getThreadService } from "@/lib/apps";
-import { readJson, respond, route } from "@/lib/http";
+import { HttpError, readJson, respond, route } from "@/lib/http";
 
 type Ctx = { params: Promise<{ appId: string; threadId: string }> };
+
+export const GET = route<Ctx>(async (_request, user, { params }) => {
+  if (!isSelfHosted()) throw new HttpError(404, "Not found");
+  const { appId, threadId } = await params;
+  const messages = await getThreadService().messages(user.id, appId, threadId);
+  if (!messages) throw new HttpError(404, "Thread not found");
+  return Response.json(messages);
+});
 
 /** Renames a thread in the app's list. */
 export const PATCH = route<Ctx>(async (request, user, { params }) => {

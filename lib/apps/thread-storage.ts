@@ -1,4 +1,4 @@
-import type { ChatStorage, Thread, ThreadStorage } from "@openuidev/react-headless";
+import { openAIMessageFormat, type ChatStorage, type Thread, type ThreadStorage } from "@openuidev/react-headless";
 
 /**
  * Scopes OpenUI Cloud chat storage to one app, for Agent Interface.
@@ -14,7 +14,7 @@ import type { ChatStorage, Thread, ThreadStorage } from "@openuidev/react-headle
  *   <AgentInterface storage={storage} … />
  */
 export function scopeStorageToApp(
-  cloud: ChatStorage,
+  cloud: ChatStorage | null,
   appId: string,
   { fetch: fetchImpl = fetch }: { fetch?: typeof fetch } = {},
 ): ChatStorage {
@@ -41,6 +41,13 @@ export function scopeStorageToApp(
     },
 
     async createThread(firstMessage) {
+      if (!cloud) {
+        const content = typeof firstMessage.content === "string" ? firstMessage.content : "";
+        return (await call<Thread>(base, {
+          method: "POST",
+          body: JSON.stringify({ threadId: crypto.randomUUID(), title: content.trim().slice(0, 85) || "New chat" }),
+        }))!;
+      }
       const created = await cloud.thread.createThread(firstMessage);
       try {
         await call(base, {
@@ -55,10 +62,12 @@ export function scopeStorageToApp(
       return created;
     },
 
-    getMessages: (threadId) => cloud.thread.getMessages(threadId),
+    getMessages: async (threadId) => cloud
+      ? cloud.thread.getMessages(threadId)
+      : openAIMessageFormat.fromApi(await call(threadUrl(threadId))),
 
     async updateThread(next) {
-      const updated = await cloud.thread.updateThread(next);
+      const updated = cloud ? await cloud.thread.updateThread(next) : next;
       await call(threadUrl(updated.id), {
         method: "PATCH",
         body: JSON.stringify({ title: updated.title }),
@@ -67,7 +76,7 @@ export function scopeStorageToApp(
     },
 
     async deleteThread(id) {
-      await cloud.thread.deleteThread(id);
+      if (cloud) await cloud.thread.deleteThread(id);
       await call(threadUrl(id), { method: "DELETE" });
     },
   };

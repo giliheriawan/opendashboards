@@ -13,6 +13,7 @@ import {
   useThreadList,
   useToolActivities,
   type ChatLLM,
+  type ChatStorage,
   type Message,
   type TimelineStep,
 } from "@openuidev/react-ui";
@@ -72,20 +73,26 @@ type AssistantMessage = Extract<Message, { role: "assistant" }>;
  * timeline and Markdown are react-ui's own components. OpenDashboards only lays them
  * out for a narrow panel, the way Agent Interface lays them out full screen.
  */
-export function BuildChat({
-  appId,
-  dashboards,
-  hasPendingPrompt,
-}: {
+type BuildChatProps = {
   appId: string;
   dashboards: Dashboard[];
   hasPendingPrompt: boolean;
-}) {
+};
+
+export function BuildChat({ local, ...props }: BuildChatProps & { local?: boolean }) {
+  return local ? <BuildPanel {...props} cloud={null} /> : <CloudBuildChat {...props} />;
+}
+
+function CloudBuildChat(props: BuildChatProps) {
+  const cloud = useOpenuiCloudStorage({ token: frontendTokenPath(props.appId) });
+  return <BuildPanel {...props} cloud={cloud} />;
+}
+
+function BuildPanel({ appId, dashboards, hasPendingPrompt, cloud }: BuildChatProps & { cloud: ChatStorage | null }) {
   // Taken once: sending the first prompt refreshes the page, which turns
   // hasPendingPrompt off mid-send, and reopening a thread then would abort it.
   const [startedWithPrompt] = useState(hasPendingPrompt);
   const viewOnly = useViewOnly();
-  const cloud = useOpenuiCloudStorage({ token: frontendTokenPath(appId) });
   // Set when this session starts a conversation of its own: there's then nothing to reopen.
   const startedThread = useRef(false);
   const storage = useMemo(() => {
@@ -593,6 +600,15 @@ function TurnEffects({
       if (handled.current.has(message.id)) continue;
       handled.current.add(message.id);
       const tool = toolNames.get(message.toolCallId);
+      if (tool === "save_local_dashboard") {
+        try {
+          const saved = JSON.parse(message.content) as { id?: string };
+          if (saved.id) {
+            router.push(dashboardPath(orgId, appId, saved.id));
+            router.refresh();
+          }
+        } catch { /* The tool didn't return a saved dashboard. */ }
+      }
       if (tool !== "create_dashboard" && tool !== "edit_dashboard") continue;
       const artifactId = artifactIdOf(message.content);
       // A create that failed: back to the page it started on.
@@ -607,7 +623,7 @@ function TurnEffects({
         router.refresh(); // The server has recorded it; the sidebar picks it up.
       }
     }
-  }, [isRunning, messages, pathname, publish, setCreating, router]);
+  }, [isRunning, messages, pathname, publish, setCreating, router, orgId, appId]);
 
   useEffect(() => {
     if (!opening.current) return;

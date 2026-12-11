@@ -173,6 +173,7 @@ export function AppWorkspace({
   dashboards,
   notice,
   readOnly = false,
+  local = false,
   children,
 }: {
   appId: string;
@@ -183,6 +184,7 @@ export function AppWorkspace({
   dashboards: Dashboard[];
   /** For someone who can only view the app: no Build panel and no renaming. */
   readOnly?: boolean;
+  local?: boolean;
   /** Shown above the dashboard: a source that needs signing in again, say. */
   notice?: React.ReactNode;
   children: React.ReactNode;
@@ -229,10 +231,7 @@ export function AppWorkspace({
   // Once the turn has ended, leaving the page hands over to the pages.
   if (creating?.done && !showCreating) setCreating(null);
 
-  return (
-    // One Cloud connection for the workspace: the chat and the dashboard
-    // share its token and artifact cache. The token is this app's own.
-    <OpenUICloudProvider token={frontendTokenPath(appId)}>
+  const workspace = (
     <DashboardResponsesContext value={dashboardResponses}>
     <BuildPanelContext value={buildPanel}>
     <BuildRunningContext value={buildRunningValue}>
@@ -320,8 +319,8 @@ export function AppWorkspace({
     </BuildRunningContext>
     </BuildPanelContext>
     </DashboardResponsesContext>
-    </OpenUICloudProvider>
   );
+  return local ? workspace : <OpenUICloudProvider token={frontendTokenPath(appId)}>{workspace}</OpenUICloudProvider>;
 }
 
 /** Below md there's no sidebar, so the app's dashboards show as a strip of tabs. */

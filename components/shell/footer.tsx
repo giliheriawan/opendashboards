@@ -1,5 +1,8 @@
+import { isSelfHosted } from "@/config";
+
 /** The line under the app: what it's built with, linking to OpenUI Cloud. */
 export function Footer() {
+  if (isSelfHosted()) return <div className="h-2 shrink-0" />;
   return (
     <footer className="flex h-8 shrink-0 items-center justify-center text-xs text-muted-foreground">
       <a

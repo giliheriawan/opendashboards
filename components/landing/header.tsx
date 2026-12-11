@@ -32,7 +32,7 @@ export function Header() {
           </a>
           <Link
             href="/"
-            className="rounded-sm font-(family-name:--font-geist) text-[15px] leading-6 font-semibold focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-neutral-950 max-[22.5rem]:hidden"
+            className="rounded-sm text-[15px] leading-6 font-semibold focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-neutral-950 max-[22.5rem]:hidden"
           >
             OpenDashboards
           </Link>

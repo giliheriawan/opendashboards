@@ -1,7 +1,7 @@
 import { notFound } from "next/navigation";
 
 import { NoDashboards } from "@/components/apps/dashboard-views";
-import { LiveDashboard } from "@/components/apps/live-dashboard";
+import { DashboardDisplay } from "@/components/apps/dashboard-display";
 import { getCurrentUserApp, trackDashboardView } from "@/lib/apps";
 import { can } from "@/lib/orgs/policy";
 
@@ -17,7 +17,7 @@ export default async function AppHomePage({ params }: { params: Promise<{ orgId:
   const first = app.dashboards[0];
   if (first) await trackDashboardView(app, first);
   return first ? (
-    <LiveDashboard key={first.id} appId={app.id} dashboard={first} readOnly={!can("dashboard", "update", app.facts)} />
+    <DashboardDisplay key={first.id} appId={app.id} dashboard={first} readOnly={!can("dashboard", "update", app.facts)} />
   ) : (
     <NoDashboards hasPendingPrompt={Boolean(app.pendingPrompt)} readOnly={!can("dashboard", "update", app.facts)} />
   );

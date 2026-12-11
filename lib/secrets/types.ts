@@ -21,6 +21,7 @@ export type SecretContext = {
  * (AES-256-GCM), and only the KMS-encrypted data key is stored with it.
  */
 export type SealedSecret =
+  | { v: 1; provider: "local-encrypted"; iv: string; tag: string; ciphertext: string }
   | { v: 1; provider: "plaintext"; value: string }
   | { v: 1; provider: "kms"; keyId: string; ciphertext: string }
   | { v: 2; provider: "kms"; keyId: string; dataKey: string; iv: string; ciphertext: string }

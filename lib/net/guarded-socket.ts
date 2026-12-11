@@ -16,7 +16,8 @@ import { isOwnHost } from "./own-hosts";
  *
  * The check runs inside the socket's own DNS lookup, on the addresses it is
  * about to connect to, so a hostname can't pass a check and then resolve
- * somewhere else (DNS rebinding). There is no exception, in any environment.
+ * somewhere else (DNS rebinding). A self-hosted Postgres target may explicitly
+ * opt in to private unicast addressing.
  */
 
 /** The host resolves to an address we refuse to connect to. */
@@ -64,6 +65,14 @@ export function isPublicAddress(address: string): boolean {
   return parsed.range() === "unicast";
 }
 
+type AddressPolicy = "public" | "private" | "public-or-private";
+
+function allowedAddress(address: string, policy: AddressPolicy): boolean {
+  if (isPublicAddress(address)) return policy !== "private";
+  if (policy === "public" || !net.isIP(address)) return false;
+  return ["private", "uniqueLocal", "carrierGradeNat"].includes(ipaddr.process(address).range());
+}
+
 type LookupCallback = (
   error: NodeJS.ErrnoException | null,
   address: string | LookupAddress[],
@@ -75,7 +84,7 @@ type LookupCallback = (
  * fails if any of them is blocked, so a host can't mix a public and a private
  * address and hope for the latter.
  */
-export function createGuardedLookup() {
+export function createGuardedLookup(policy: AddressPolicy = "public") {
   return function guardedLookup(
     hostname: string,
     options: LookupOneOptions | LookupAllOptions,
@@ -93,7 +102,7 @@ export function createGuardedLookup() {
         );
         return;
       }
-      const blocked = addresses.find(({ address }) => !isPublicAddress(address));
+      const blocked = addresses.find(({ address }) => !allowedAddress(address, policy));
       if (blocked) return callback(new BlockedAddressError(hostname, blocked.address), []);
       if (!addresses.length) {
         return callback(Object.assign(new Error(`No addresses for ${hostname}`), { code: "ENOTFOUND" }), []);
@@ -110,14 +119,14 @@ export function createGuardedLookup() {
  * `socket.connect(port, host)`, which this routes through the guarded lookup.
  * TLS upgrades still see the original hostname, so certificate checks work.
  */
-export function createGuardedSocket(): net.Socket {
+export function createGuardedSocket(policy: AddressPolicy = "public"): net.Socket {
   const socket = new net.Socket();
   const connect = socket.connect.bind(socket) as (options: net.TcpNetConnectOpts) => net.Socket;
-  const lookup = createGuardedLookup();
+  const lookup = createGuardedLookup(policy);
 
   socket.connect = ((port: number, host: string) => {
     // Node skips the lookup for IP literals, so check those directly.
-    if ((net.isIP(host) && !isPublicAddress(host)) || isOwnHost(host)) {
+    if ((net.isIP(host) && !allowedAddress(host, policy)) || isOwnHost(host)) {
       process.nextTick(() => socket.destroy(new BlockedAddressError(host, host)));
       return socket;
     }

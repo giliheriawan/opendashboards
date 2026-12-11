@@ -2,7 +2,7 @@ import "server-only";
 
 import { z } from "zod";
 
-import { config as appConfig } from "@/config";
+import { config as appConfig, isSelfHosted } from "@/config";
 
 import { passwordHint } from "../password-hint";
 import type { ConnectionSource, SourceTool } from "../types";
@@ -65,6 +65,7 @@ export const postgresSource: ConnectionSource<PostgresConfig> = {
   },
   async test(config, credential) {
     const check = await testPostgresConnection({ ...config, password: credential });
+    if (check.canWrite && isSelfHosted()) throw new PostgresError("read_only_role_required");
     return check.canWrite ? ["can_write"] : [];
   },
   toError(error) {
@@ -137,13 +138,17 @@ export const postgresSource: ConnectionSource<PostgresConfig> = {
             message: "This user can connect but can't read any tables, so dashboards would have no data. Give it read access to the tables you want to use, then test again.",
           },
         };
+      case "read_only_role_required":
+        return { status: "invalid", error: { code: "read_only_role_required", field: "user", message: "Use a dedicated role with read-only access to the reporting tables." } };
       case "host_blocked":
         return {
           status: "invalid",
           error: {
             code: "host_blocked",
             field: "host",
-            message: "This host points to a private or reserved address. OpenDashboards only connects to databases reachable on the public internet.",
+            message: isSelfHosted()
+              ? "This address is blocked. For a trusted private source, add its exact host and port to POSTGRES_PRIVATE_SOURCES in Portainer."
+              : "This host points to a private or reserved address. OpenDashboards only connects to databases reachable on the public internet.",
           },
         };
       case "host_not_found":
@@ -194,7 +199,9 @@ export const postgresSource: ConnectionSource<PostgresConfig> = {
           error: {
             code: "ssl_unsupported",
             field: "sslMode",
-            message: "This server doesn't accept encrypted (SSL) connections, and OpenDashboards never connects without encryption. Turn SSL on for the database, then try again.",
+            message: isSelfHosted()
+              ? "This source doesn't offer TLS. Enable TLS, or explicitly allow plaintext for this trusted private endpoint in Portainer."
+              : "This server doesn't accept SSL connections. Turn SSL on for the database, then try again.",
           },
         };
       case "tls_handshake_failed":

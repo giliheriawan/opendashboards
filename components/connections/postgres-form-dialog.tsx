@@ -338,6 +338,7 @@ export function PostgresFormDialog(props: Props) {
                 value={values.sslMode}
                 onChange={(mode) => update("sslMode", mode)}
                 error={fieldErrors.sslMode}
+                privateSourceSettings={secretMode === "local-encrypted"}
                 presetReason={flavor?.sslMode === "require" ? `Still encrypted. On because ${flavor.label} uses its own certificate authority.` : undefined}
               />
             )}

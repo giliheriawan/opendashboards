@@ -11,6 +11,7 @@ export type PostgresErrorCode =
   | "permission_denied"
   /** The user connects, but can't read any of the tables it can see. */
   | "no_read_access"
+  | "read_only_role_required"
   /** The host resolves to a private, loopback or otherwise blocked address. */
   | "host_blocked"
   /** DNS has no such host. */

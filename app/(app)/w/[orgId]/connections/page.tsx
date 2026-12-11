@@ -242,7 +242,9 @@ function KindBadge({ kind }: { kind: ConnectionSummary["kind"] }) {
 
 function StorageNote({ secretMode }: { secretMode: SecretMode }) {
   const text =
-    secretMode === "kms"
+    secretMode === "local-encrypted"
+      ? "Connection credentials are encrypted in PostgreSQL."
+      : secretMode === "kms"
       ? "Keys and passwords are encrypted with KMS and never leave the server."
       : secretMode === "plaintext"
         ? "Keys and passwords never leave the server. In local development they're stored unencrypted."

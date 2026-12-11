@@ -1,5 +1,6 @@
-import { config, secrets, type Environment } from "@/config";
+import { config, isSelfHosted, secrets, type Environment } from "@/config";
 
+import { createLocalSecretBox } from "./local-encrypted";
 import { createKmsSecretBox } from "./kms";
 import { plaintextSecretBox } from "./plaintext";
 import { SecretStorageNotConfiguredError, type SecretBox, type SecretProvider } from "./types";
@@ -27,7 +28,13 @@ const plaintextAllowed = (settings: SecretSettings) => settings.allowPlaintext &
  * else plaintext locally where the settings allow it. Anywhere else without
  * KMS throws: secrets are never stored unencrypted there.
  */
-export function getSecretBox(settings: SecretSettings = current()): SecretBox {
+export function getSecretBox(settings?: SecretSettings): SecretBox {
+  if (!settings && isSelfHosted()) {
+    const key = process.env.DATA_ENCRYPTION_KEY;
+    if (!key || !/^[a-f\d]{64}$/i.test(key)) throw new SecretStorageNotConfiguredError();
+    return createLocalSecretBox(key);
+  }
+  settings ??= current();
   if (settings.kmsKeyId && settings.kmsRoleArn) return createKmsSecretBox(settings.kmsKeyId, { roleArn: settings.kmsRoleArn });
   if (!plaintextAllowed(settings)) throw new SecretStorageNotConfiguredError();
   warnPlaintextOnce();
@@ -35,7 +42,9 @@ export function getSecretBox(settings: SecretSettings = current()): SecretBox {
 }
 
 /** For the UI: which provider is in use, without throwing. */
-export function getSecretMode(settings: SecretSettings = current()): SecretProvider | "unconfigured" {
+export function getSecretMode(settings?: SecretSettings): SecretProvider | "unconfigured" {
+  if (!settings && isSelfHosted()) return "local-encrypted";
+  settings ??= current();
   if (settings.kmsKeyId && settings.kmsRoleArn) return "kms";
   return plaintextAllowed(settings) ? "plaintext" : "unconfigured";
 }

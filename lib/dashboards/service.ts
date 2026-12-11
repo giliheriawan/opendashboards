@@ -1,6 +1,7 @@
 import { and, asc, count, eq, gt, sql } from "drizzle-orm";
 
 import type { Database } from "@/lib/db";
+import type { LocalDashboardDefinition } from "./local-schema";
 import { dashboards } from "@/lib/db/schema";
 import { appAccess, appFacts, type AppGrant } from "@/lib/orgs/access";
 import { can } from "@/lib/orgs/policy";
@@ -23,7 +24,7 @@ export function createDashboardService({ db, gate = OPEN_GATE }: { db: Database;
     async record(
       userId: string,
       appId: string,
-      { artifactId, title, description = null }: { artifactId: string; title: string; description?: string | null },
+      { artifactId, title, description = null, definition }: { artifactId: string; title: string; description?: string | null; definition?: LocalDashboardDefinition },
     ): Promise<{ id: string } | null> {
       if (!can("dashboard", "create", (await appFacts(db, userId, appId))?.facts ?? null)) return null;
       const [existing] = await db
@@ -33,7 +34,7 @@ export function createDashboardService({ db, gate = OPEN_GATE }: { db: Database;
         .limit(1);
       if (existing) {
         if (existing.appId !== appId) return null;
-        await db.update(dashboards).set({ title, description }).where(eq(dashboards.id, existing.id));
+        await db.update(dashboards).set({ title, description, definition }).where(eq(dashboards.id, existing.id));
         return { id: existing.id };
       }
 
@@ -43,7 +44,7 @@ export function createDashboardService({ db, gate = OPEN_GATE }: { db: Database;
         .where(eq(dashboards.appId, appId));
       const [created] = await db
         .insert(dashboards)
-        .values({ appId, userId, artifactId, title, description, position })
+        .values({ appId, userId, artifactId, title, description, position, definition })
         .returning({ id: dashboards.id });
       return created;
     },
@@ -79,7 +80,7 @@ export function createDashboardService({ db, gate = OPEN_GATE }: { db: Database;
       userId: string,
       appId: string,
       dashboardId: string,
-      changes: { title?: string; description?: string | null },
+      changes: { title?: string; description?: string | null; definition?: LocalDashboardDefinition },
     ): Promise<boolean> {
       const app = await appFacts(db, userId, appId);
       if (!can("dashboard", "rename", app?.facts ?? null)) return false;

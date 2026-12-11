@@ -1,6 +1,7 @@
-import { config, secrets, type Environment } from "@/config";
+import { config, isSelfHosted, secrets, type Environment } from "@/config";
 
 import type { AuthProvider, AuthUser } from "./provider";
+import { ownerProvider } from "./providers/owner";
 import { devProvider } from "./providers/dev";
 import { supabaseProvider } from "./providers/supabase";
 
@@ -43,7 +44,9 @@ const currentAuthSettings = (): AuthSettings => {
  * Startup validation already refuses these cases; this refuses them again in
  * case a request somehow gets this far.
  */
-export function getAuthProvider(settings: AuthSettings = currentAuthSettings()): AuthProvider {
+export function getAuthProvider(settings?: AuthSettings): AuthProvider {
+  if (!settings && isSelfHosted()) return ownerProvider;
+  settings ??= currentAuthSettings();
   if (settings.environment !== "local" && settings.devUser !== null) {
     throw new AuthConfigError(`${settings.environment} can't have a dev user; only local may skip the gateway`);
   }

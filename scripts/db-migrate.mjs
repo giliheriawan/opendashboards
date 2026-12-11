@@ -4,12 +4,15 @@
 //
 // Uses the direct connection: migrations don't belong on a pooled one.
 
-import { config } from "dotenv";
 import { drizzle } from "drizzle-orm/node-postgres";
 import { migrate } from "drizzle-orm/node-postgres/migrator";
 import pg from "pg";
 
-config({ path: ".env.local", quiet: true });
+try {
+  process.loadEnvFile(".env.local");
+} catch (error) {
+  if (error.code !== "ENOENT") throw error;
+}
 
 const url = process.env.DATABASE_URL_UNPOOLED ?? process.env.DATABASE_URL;
 if (!url) {
@@ -17,9 +20,10 @@ if (!url) {
   process.exit(1);
 }
 
-const client = new pg.Client({ connectionString: url });
+const client = new pg.Client({ connectionString: url, connectionTimeoutMillis: 5_000 });
 await client.connect();
 try {
+  await client.query("select pg_advisory_lock(552113903)");
   await migrate(drizzle(client), { migrationsFolder: "db/migrations" });
 } finally {
   await client.end();

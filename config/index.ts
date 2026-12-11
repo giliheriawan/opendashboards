@@ -2,6 +2,9 @@ import { common } from "./common";
 import { local } from "./local";
 import { plansFromEnv } from "./plans";
 import { prod } from "./prod";
+import { isSelfHosted, selfHostedProblems } from "./self-hosted";
+
+export { isSelfHosted } from "./self-hosted";
 import type { Environment, EnvironmentSettings, Settings } from "./settings";
 
 export {
@@ -43,6 +46,19 @@ export function environment(env: Env = process.env): Environment {
 
 /** The settings for an environment. */
 export function settingsFor(name: Environment, env: Env = process.env): Settings {
+  if (isSelfHosted(env)) {
+    const appOrigin = env.APP_ORIGIN ?? "http://localhost:3000";
+    return {
+      ...common,
+      ...prod,
+      appOrigin,
+      auth: { devUser: null, publicHost: null },
+      secrets: { allowPlaintext: false },
+      demoData: { ...common.demoData, datasets: [] },
+      plans: null,
+      mcpClientMetadataDocument: false,
+    };
+  }
   const envSettings = ENVIRONMENT_SETTINGS[name];
   return { ...common, ...envSettings, plans: envSettings.plans ?? plansFromEnv(env) };
 }
@@ -196,6 +212,11 @@ export function secretProblems(name: Environment, settings: Settings, env: Env =
  * about to start (`withSecrets`), since a build machine needn't have them.
  */
 export function validateConfig({ withSecrets }: { withSecrets: boolean }, env: Env = process.env): void {
+  if (isSelfHosted(env)) {
+    const problems = withSecrets ? selfHostedProblems(env) : [];
+    if (problems.length) throw new ConfigError(`Invalid self-hosted configuration:\n${problems.join("\n")}`);
+    return;
+  }
   const name = environment(env);
   const settings = settingsFor(name, env);
   const problems = [...settingsProblems(name, settings), ...(withSecrets ? secretProblems(name, settings, env) : [])];

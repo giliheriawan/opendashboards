@@ -3,6 +3,8 @@ import { waitUntil } from "@vercel/functions";
 import { APIError } from "openai";
 import type { ChatCompletionMessageParam } from "openai/resources/chat/completions";
 
+import { isSelfHosted } from "@/config";
+import { runLocalChat } from "@/lib/agent/local";
 import { track } from "@/lib/analytics";
 import { agentTools, getGateway, maxRounds, model, SYSTEM_PROMPT, type TurnContext } from "@/lib/agent";
 import { createAgUiTranslator, sse } from "@/lib/agent/ag-ui";
@@ -51,6 +53,11 @@ export const POST = route<Ctx>(async (request, user, { params }) => {
 
   const threads = getThreadService();
   if (!(await threads.belongsTo(user.id, appId, threadId))) throw new HttpError(404, "Thread not found");
+
+  if (isSelfHosted()) {
+    const viewingArtifact = context?.find((entry) => entry.description === VIEWING_DASHBOARD)?.value;
+    return runLocalChat({ request, userId: user.id, app, threadId, runId, message, viewingArtifact });
+  }
 
   // The thread's earlier turns, from its conversation in OpenUI Cloud rather than the browser. A
   // tool call comes back only with its result, so a turn stopped mid call needs no repair.

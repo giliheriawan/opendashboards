@@ -12,6 +12,7 @@ type Props = {
   error?: string;
   /** Shown instead of the usual text while it's on because the form turned it on. */
   presetReason?: string;
+  privateSourceSettings?: boolean;
 };
 
 /**
@@ -19,7 +20,7 @@ type Props = {
  * skips the check. Either way the connection is encrypted: there is no setting
  * that connects without encryption.
  */
-export function CertificateCheckField({ value, onChange, error, presetReason }: Props) {
+export function CertificateCheckField({ value, onChange, error, presetReason, privateSourceSettings }: Props) {
   const id = useId();
   const skipping = value === "require";
   return (
@@ -34,9 +35,10 @@ export function CertificateCheckField({ value, onChange, error, presetReason }: 
         />
       </div>
       <FieldDescription>
+        {privateSourceSettings && "TLS is used unless plaintext is enabled for this private endpoint in Portainer. "}
         {!skipping
-          ? "Always encrypted. Turn on only if the server's certificate can't be verified."
-          : (presetReason ?? "Still encrypted, but the server's certificate isn't checked.")}
+          ? "Turn on only if the server's certificate can't be verified."
+          : (presetReason ?? "The server's certificate won't be checked.")}
       </FieldDescription>
       <FieldError>{error}</FieldError>
     </Field>

@@ -1,7 +1,7 @@
 import type { Metadata } from "next";
 import { notFound, redirect } from "next/navigation";
 
-import { LiveDashboard } from "@/components/apps/live-dashboard";
+import { DashboardDisplay } from "@/components/apps/dashboard-display";
 import { getCurrentUserApp, trackDashboardView } from "@/lib/apps";
 import { can } from "@/lib/orgs/policy";
 import { appPath } from "@/lib/apps/paths";
@@ -32,5 +32,5 @@ export default async function DashboardPage({ params }: { params: Params }) {
   if (!dashboard) redirect(appPath(app.orgId, app.id));
   await trackDashboardView(app, dashboard);
 
-  return <LiveDashboard key={dashboard.id} appId={app.id} dashboard={dashboard} readOnly={!can("dashboard", "update", app.facts)} />;
+  return <DashboardDisplay key={dashboard.id} appId={app.id} dashboard={dashboard} readOnly={!can("dashboard", "update", app.facts)} />;
 }

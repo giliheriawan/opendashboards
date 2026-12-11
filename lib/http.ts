@@ -2,7 +2,7 @@ import "server-only";
 
 import { UnauthorizedError, type CurrentUser } from "@/lib/auth/user";
 import { requireKnownUser } from "@/lib/orgs";
-import { config } from "@/config";
+import { config, isSelfHosted } from "@/config";
 import type { AppErrorCode, AppResult } from "@/lib/apps/errors";
 import { withLogContext } from "@/lib/log";
 
@@ -74,6 +74,10 @@ export function respond<T>(result: AppResult<T>, { emptyOk = false } = {}): Resp
 function assertSameOrigin(request: Request) {
   const origin = request.headers.get("origin");
   if (!origin) throw new HttpError(403, "Missing Origin");
+  if (isSelfHosted()) {
+    if (origin !== process.env.APP_ORIGIN) throw new HttpError(403, "Cross-site request refused");
+    return;
+  }
   const host = request.headers.get("x-forwarded-host") ?? request.headers.get("host");
   let originHost: string;
   try {

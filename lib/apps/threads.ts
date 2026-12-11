@@ -1,4 +1,6 @@
-import { and, desc, eq, lt, or } from "drizzle-orm";
+import { and, desc, eq, lt, or, sql } from "drizzle-orm";
+
+import type { ChatCompletionMessageParam } from "openai/resources/chat/completions";
 
 import type { Database } from "@/lib/db";
 import { appThreads } from "@/lib/db/schema";
@@ -171,6 +173,20 @@ export function createThreadService({ db, now = () => new Date() }: { db: Databa
         .where(scope(userId, appId, threadId))
         .limit(1);
       return Boolean(row);
+    },
+
+    async messages(userId: string, appId: string, threadId: string): Promise<ChatCompletionMessageParam[] | null> {
+      if (!appIdSchema.safeParse(appId).success || !threadIdSchema.safeParse(threadId).success) return null;
+      const [row] = await db.select({ messages: appThreads.messages }).from(appThreads).where(scope(userId, appId, threadId)).limit(1);
+      return row?.messages ?? null;
+    },
+
+    async appendMessages(userId: string, appId: string, threadId: string, messages: ChatCompletionMessageParam[]): Promise<void> {
+      const updated = await db.update(appThreads).set({
+        messages: sql`${appThreads.messages} || ${JSON.stringify(messages)}::jsonb`,
+        updatedAt: now(),
+      }).where(scope(userId, appId, threadId)).returning({ id: appThreads.threadId });
+      if (!updated.length) throw new Error("Thread was deleted");
     },
 
     /** Moves the thread to the top of the app's list. The chat route calls it on each turn. */

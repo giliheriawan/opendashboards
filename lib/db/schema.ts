@@ -1,3 +1,4 @@
+import type { ChatCompletionMessageParam } from "openai/resources/chat/completions";
 import { sql } from "drizzle-orm";
 import {
   boolean,
@@ -14,6 +15,7 @@ import {
   uuid,
 } from "drizzle-orm/pg-core";
 
+import type { LocalDashboardDefinition } from "@/lib/dashboards/local-schema";
 import type { ConnectionConfig } from "@/lib/sources/catalog";
 import type { SealedSecret } from "@/lib/secrets/types";
 
@@ -305,6 +307,7 @@ export const dashboards = pgTable(
     title: text("title").notNull(),
     description: text("description"),
     position: integer("position").notNull(),
+    definition: jsonb("definition").$type<LocalDashboardDefinition>(),
     createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
   },
   (table) => [index("dashboards_app_id_idx").on(table.appId, table.position)],
@@ -324,6 +327,7 @@ export const appThreads = pgTable(
       .references(() => apps.id, { onDelete: "cascade" }),
     userId: text("user_id").notNull(),
     title: text("title").notNull(),
+    messages: jsonb("messages").$type<ChatCompletionMessageParam[]>().notNull().default([]),
     // Millisecond precision: the list's paging cursor round-trips through JS Dates.
     createdAt: timestamp("created_at", { withTimezone: true, precision: 3 }).notNull().defaultNow(),
     updatedAt: timestamp("updated_at", { withTimezone: true, precision: 3 }).notNull().defaultNow(),

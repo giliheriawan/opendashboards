@@ -1,5 +1,7 @@
 import "server-only";
 
+import { isSelfHosted } from "@/config";
+
 import { ALL_SOURCES } from ".";
 import type { ConnectionType } from "./catalog";
 
@@ -9,5 +11,6 @@ import type { ConnectionType } from "./catalog";
  * config). The connection service's `availableSources`.
  */
 export function availableSources(): ConnectionType[] {
+  if (isSelfHosted()) return ["postgres"];
   return ALL_SOURCES.filter((source) => source.available?.() !== false).map((source) => source.type as ConnectionType);
 }
