@@ -45,7 +45,17 @@ This fork adds a single-owner deployment for Docker Standalone. OpenDashboards b
 
 CLIProxyAPI runs separately. From Docker, `localhost` points at the dashboard container, so use a host or network address reachable from that container. Configure the HTTPS reverse proxy to preserve the public host and stream responses without buffering. Build sends prompts, recent chat context, and reporting schema metadata to CLIProxyAPI, which forwards requests to the configured model. Dashboard query results are served from PostgreSQL to your browser.
 
-The PostgreSQL service in this stack stores the app’s own records. Add the database you want to report on using **Data Connections**. The app database hostname is reserved for application storage.
+### Use the bundled reporting database
+
+The stack creates a separate `reporting` database and a `reporting_reader` role in the same PostgreSQL service. On first setup, it creates a **Reporting** app with the reporting source attached. The reader has access to reporting tables in `public`. The app itself keeps its records in the separate `opendashboards` database.
+
+Import your own data as the database owner. For the local OrbStack stack, use:
+
+```bash
+docker exec -i opendashboards-local-postgres-1 psql -U opendashboards -d reporting -v ON_ERROR_STOP=1 < reporting.sql
+```
+
+Then open **Reporting → Build** and describe your dashboard. Tables created in `public` by the database owner are readable automatically. Additional schemas and tables created by other roles need explicit grants. Set `MANAGED_REPORTING=0` before deployment if you only want to add reporting sources yourself.
 
 ### Update and back up
 

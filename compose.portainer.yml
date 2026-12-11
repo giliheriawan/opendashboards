@@ -9,6 +9,7 @@ services:
       SESSION_SECRET: "${SESSION_SECRET:?Generate a session secret}"
       DATA_ENCRYPTION_KEY: "${DATA_ENCRYPTION_KEY:?Generate a separate data encryption key}"
       POSTGRES_PASSWORD: "${POSTGRES_PASSWORD:?Set the database password}"
+      MANAGED_REPORTING: "${MANAGED_REPORTING:-1}"
       POSTGRES_PRIVATE_SOURCES: "${POSTGRES_PRIVATE_SOURCES:-}"
       POSTGRES_PLAINTEXT_SOURCES: "${POSTGRES_PLAINTEXT_SOURCES:-}"
       LLM_BASE_URL: "${LLM_BASE_URL:?Set the CLIProxyAPI base URL}"

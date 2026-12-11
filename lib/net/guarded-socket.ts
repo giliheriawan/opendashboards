@@ -84,14 +84,14 @@ type LookupCallback = (
  * fails if any of them is blocked, so a host can't mix a public and a private
  * address and hope for the latter.
  */
-export function createGuardedLookup(policy: AddressPolicy = "public") {
+export function createGuardedLookup(policy: AddressPolicy = "public", allowOwnHost = false) {
   return function guardedLookup(
     hostname: string,
     options: LookupOneOptions | LookupAllOptions,
     callback: LookupCallback,
   ): void {
     // Our own database is publicly reachable, so it's refused by name before any lookup.
-    if (isOwnHost(hostname)) return callback(new BlockedAddressError(hostname, "our own infrastructure"), []);
+    if (!allowOwnHost && isOwnHost(hostname)) return callback(new BlockedAddressError(hostname, "our own infrastructure"), []);
     dns.lookup(hostname, { ...options, all: true }, (error, addresses) => {
       if (error) {
         // ENOTFOUND here can also mean "IPv6-only, and this process can't use it":
@@ -119,14 +119,14 @@ export function createGuardedLookup(policy: AddressPolicy = "public") {
  * `socket.connect(port, host)`, which this routes through the guarded lookup.
  * TLS upgrades still see the original hostname, so certificate checks work.
  */
-export function createGuardedSocket(policy: AddressPolicy = "public"): net.Socket {
+export function createGuardedSocket(policy: AddressPolicy = "public", allowOwnHost = false): net.Socket {
   const socket = new net.Socket();
   const connect = socket.connect.bind(socket) as (options: net.TcpNetConnectOpts) => net.Socket;
-  const lookup = createGuardedLookup(policy);
+  const lookup = createGuardedLookup(policy, allowOwnHost);
 
   socket.connect = ((port: number, host: string) => {
     // Node skips the lookup for IP literals, so check those directly.
-    if ((net.isIP(host) && !allowedAddress(host, policy)) || isOwnHost(host)) {
+    if ((net.isIP(host) && !allowedAddress(host, policy)) || (!allowOwnHost && isOwnHost(host))) {
       process.nextTick(() => socket.destroy(new BlockedAddressError(host, host)));
       return socket;
     }

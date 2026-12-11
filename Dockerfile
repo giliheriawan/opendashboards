@@ -21,7 +21,7 @@ COPY --from=build --chown=node:node /app/public ./public
 COPY --from=build --chown=node:node /app/config ./config
 COPY --from=build --chown=node:node /app/next.config.ts /app/package.json ./
 COPY --chown=node:node db/migrations ./db/migrations
-COPY --chown=node:node scripts/db-migrate.mjs scripts/start-container.sh ./scripts/
+COPY --chown=node:node scripts/db-migrate.mjs scripts/init-reporting.mjs scripts/start-container.sh ./scripts/
 USER node
 EXPOSE 3000
 CMD ["sh", "scripts/start-container.sh"]

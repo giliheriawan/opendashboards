@@ -11,4 +11,7 @@ if [ -z "${DATABASE_URL:-}" ]; then
 fi
 
 node scripts/db-migrate.mjs
+if [ "${MANAGED_REPORTING:-0}" = 1 ]; then
+  node scripts/init-reporting.mjs
+fi
 exec node node_modules/next/dist/bin/next start --hostname 0.0.0.0

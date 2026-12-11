@@ -24,8 +24,14 @@ function isPrivateSource(target: PostgresTarget): boolean {
   return isSelfHosted() && configuredEndpoint(target, process.env.POSTGRES_PRIVATE_SOURCES);
 }
 
+function isManagedReporting(target: PostgresTarget): boolean {
+  return isSelfHosted() && process.env.MANAGED_REPORTING === "1" &&
+    target.host === "postgres" && target.port === 5432 &&
+    target.database === "reporting" && target.user === "reporting_reader";
+}
+
 function usesPlaintext(target: PostgresTarget): boolean {
-  return isPrivateSource(target) && configuredEndpoint(target, process.env.POSTGRES_PLAINTEXT_SOURCES);
+  return isManagedReporting(target) || (isPrivateSource(target) && configuredEndpoint(target, process.env.POSTGRES_PLAINTEXT_SOURCES));
 }
 
 export type PostgresCheck = {
@@ -104,7 +110,7 @@ export function postgresClientConfig(target: PostgresTarget): pg.ClientConfig {
  */
 async function withReadOnly<T>(target: PostgresTarget, fn: (client: pg.Client) => Promise<T>): Promise<T> {
   const policy = usesPlaintext(target) ? "private" : isPrivateSource(target) ? "public-or-private" : "public";
-  const client = new pg.Client({ ...postgresClientConfig(target), stream: () => createGuardedSocket(policy) });
+  const client = new pg.Client({ ...postgresClientConfig(target), stream: () => createGuardedSocket(policy, isManagedReporting(target)) });
   // A dropped connection emits 'error' on the client; without a listener it would crash the process.
   client.on("error", () => {});
 
