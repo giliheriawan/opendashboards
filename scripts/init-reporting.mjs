@@ -25,6 +25,12 @@ try {
     await db.query("CREATE DATABASE reporting");
   }
   await db.query("GRANT CONNECT ON DATABASE reporting TO reporting_reader");
+  const writerPassword = createHmac("sha256", key).update("opendashboards/reporting_writer/v1").digest("hex");
+  if (!(await db.query("SELECT 1 FROM pg_roles WHERE rolname='reporting_writer'")).rowCount) {
+    await db.query("CREATE ROLE reporting_writer LOGIN");
+  }
+  await db.query(`ALTER ROLE reporting_writer LOGIN NOSUPERUSER NOCREATEDB NOCREATEROLE NOREPLICATION NOBYPASSRLS PASSWORD '${writerPassword}'`);
+  await db.query("GRANT CONNECT ON DATABASE reporting TO reporting_writer");
 
   url.pathname = "/reporting";
   const reporting = new pg.Client({ connectionString: url.href });
@@ -33,6 +39,17 @@ try {
     await reporting.query("GRANT USAGE ON SCHEMA public TO reporting_reader");
     await reporting.query("GRANT SELECT ON ALL TABLES IN SCHEMA public TO reporting_reader");
     await reporting.query("ALTER DEFAULT PRIVILEGES IN SCHEMA public GRANT SELECT ON TABLES TO reporting_reader");
+    await reporting.query(`
+      GRANT USAGE ON SCHEMA public TO reporting_writer;
+      GRANT SELECT, INSERT, UPDATE, DELETE ON ALL TABLES IN SCHEMA public TO reporting_writer;
+      GRANT USAGE ON ALL SEQUENCES IN SCHEMA public TO reporting_writer;
+      ALTER DEFAULT PRIVILEGES IN SCHEMA public GRANT SELECT, INSERT, UPDATE, DELETE ON TABLES TO reporting_writer;
+      ALTER DEFAULT PRIVILEGES IN SCHEMA public GRANT USAGE ON SEQUENCES TO reporting_writer;
+      CREATE SCHEMA IF NOT EXISTS imports;
+      GRANT USAGE, CREATE ON SCHEMA imports TO reporting_writer;
+      GRANT USAGE ON SCHEMA imports TO reporting_reader;
+      ALTER DEFAULT PRIVILEGES FOR ROLE reporting_writer IN SCHEMA imports GRANT SELECT ON TABLES TO reporting_reader;
+    `);
   } finally {
     await reporting.end();
   }

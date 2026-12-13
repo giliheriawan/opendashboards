@@ -1,3 +1,4 @@
+import Link from "next/link";
 import { KeyRoundIcon, LogInIcon, PlugIcon, UsersIcon } from "lucide-react";
 import type { Metadata } from "next";
 import { Suspense } from "react";
@@ -83,6 +84,7 @@ async function ConnectionsContent({ params }: { params: Params }) {
             {connections.map((connection) => (
               <ConnectionRow
                 key={connection.id}
+                orgId={member.orgId}
                 connection={connection}
                 secretMode={secretMode}
                 team={team}
@@ -126,12 +128,14 @@ async function ConnectionsContent({ params }: { params: Params }) {
  * whether it serves everyone, and whose account a shared sign-in runs as.
  */
 function ConnectionRow({
+  orgId,
   connection,
   secretMode,
   team,
   canBuild,
   canRemoveSample,
 }: {
+  orgId: string;
   connection: ConnectionSummary;
   secretMode: SecretMode;
   /** The workspace's name, when it has other people. Null when there's nobody to share with. */
@@ -174,6 +178,7 @@ function ConnectionRow({
           <p className="truncate text-sm text-muted-foreground">{detail}</p>
         </div>
         {team && !connection.demo && <KindBadge kind={kind} />}
+        {connection.type === "postgres" && <Link className="rounded border px-2 py-1 text-sm" href={`/w/${orgId}/connections/${connection.id}`}>Tables</Link>}
         {canBuild && <BuildButton connectionId={connection.id} name={connection.name} />}
         {connection.demo
           ? canRemoveSample && <SampleDataActions dataset={connection.demo.key} name={connection.name} apps={connection.apps} />

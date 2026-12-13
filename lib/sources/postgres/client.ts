@@ -109,10 +109,7 @@ export function postgresClientConfig(target: PostgresTarget): pg.ClientConfig {
  * lib/net/guarded-socket.ts), and TLS follows the SSL mode.
  */
 async function withReadOnly<T>(target: PostgresTarget, fn: (client: pg.Client) => Promise<T>): Promise<T> {
-  const policy = usesPlaintext(target) ? "private" : isPrivateSource(target) ? "public-or-private" : "public";
-  const client = new pg.Client({ ...postgresClientConfig(target), stream: () => createGuardedSocket(policy, isManagedReporting(target)) });
-  // A dropped connection emits 'error' on the client; without a listener it would crash the process.
-  client.on("error", () => {});
+  const client = guardedClient(target);
 
   try {
     await client.connect();
@@ -126,6 +123,41 @@ async function withReadOnly<T>(target: PostgresTarget, fn: (client: pg.Client) =
     // "Skip certificate check" already skips the certificate check, so advice to choose it would lead nowhere.
     const code = failure.code === "tls_failed" && target.sslMode === "require" ? "tls_handshake_failed" : failure.code;
     throw new PostgresError(code, failure.detail, flavorOf(target.host));
+  } finally {
+    await client.end().catch(() => {});
+  }
+}
+
+function guardedClient(target: PostgresTarget, allowManagedWriter = false): pg.Client {
+  const managedWriter = allowManagedWriter && isManagedReporting({ ...target, user: "reporting_reader" }) && target.user === "reporting_writer";
+  const policy = managedWriter || usesPlaintext(target) ? "private" : isPrivateSource(target) ? "public-or-private" : "public";
+  const client = new pg.Client({
+    ...postgresClientConfig(target),
+    ...(managedWriter ? { ssl: false } : {}),
+    stream: () => createGuardedSocket(policy, managedWriter || isManagedReporting(target)),
+  });
+  client.on("error", () => {});
+  return client;
+}
+
+/** Table management uses a distinct credential and one transaction per operation. */
+export async function withTablePostgres<T>(
+  target: PostgresTarget,
+  write: boolean,
+  run: (client: pg.Client) => Promise<T>,
+  { inspectManagedWriter = false }: { inspectManagedWriter?: boolean } = {},
+): Promise<T> {
+  // A read-only preview may inspect the provisioned writer's grants. The
+  // transaction stays read-only and the same-host exception still checks the
+  // exact bundled database, private address, port and reporting_writer role.
+  const client = guardedClient(target, write || inspectManagedWriter);
+  try {
+    await client.connect();
+    await client.query(write ? "BEGIN READ WRITE" : "BEGIN READ ONLY");
+    await client.query("SET LOCAL statement_timeout = '15s'; SET LOCAL lock_timeout = '3s'; SET LOCAL search_path = pg_catalog");
+    const result = await run(client);
+    await client.query(write ? "COMMIT" : "ROLLBACK");
+    return result;
   } finally {
     await client.end().catch(() => {});
   }

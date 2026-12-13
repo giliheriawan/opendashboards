@@ -1,3 +1,4 @@
+import Link from "next/link";
 import { DatabaseIcon } from "lucide-react";
 import type { Metadata } from "next";
 import { notFound } from "next/navigation";
@@ -137,7 +138,7 @@ function ConnectionBadges({ app }: { app: AppDetail }) {
       className="inline-flex shrink-0 items-center gap-1 rounded-md bg-neutral-100 px-1.5 py-0.5 text-[0.6875rem] text-neutral-600"
     >
       <DatabaseIcon className="size-3" aria-hidden />
-      {connection.name}
+      {connection.type === "postgres" ? <Link className="hover:underline" href={`/w/${app.orgId}/connections/${connection.id}`}>{connection.name}</Link> : connection.name}
     </span>
   ));
 }

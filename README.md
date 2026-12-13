@@ -57,6 +57,14 @@ docker exec -i opendashboards-local-postgres-1 psql -U opendashboards -d reporti
 
 Then open **Reporting → Build** and describe your dashboard. Tables created in `public` by the database owner are readable automatically. Additional schemas and tables created by other roles need explicit grants. Set `MANAGED_REPORTING=0` before deployment if you only want to add reporting sources yourself.
 
+### Browse tables and import files
+
+Open **Tables** from a PostgreSQL row in **Data Connections**, or click the PostgreSQL source badge in an app. Browse table and view columns and rows. On writable tables you can add rows and edit or delete individual rows with a stable primary or unique key.
+
+The bundled source has a separate `reporting_writer` role. It can edit reporting rows and create imported tables in the `imports` schema, which the reporting reader can query. On an external PostgreSQL connection, open **Write credential** to configure a separate role for the same database. Grant that role only the table privileges it needs, and grant schema `CREATE` if it should be able to create imported tables. Grant your dashboard's read role access to those new tables in PostgreSQL.
+
+Choose a CSV or `.xlsx` workbook, select a sheet, and check the suggested column mappings and preview. Files support up to 4 MB, 5,000 data rows, and 48 columns. Use **Append** for new rows, **Insert or update** to match on a primary or eligible unique key, or **Create a table** to import into a new table. Paste Excel formulas as values before uploading. Each import commits in one transaction.
+
 ### Update and back up
 
 - Keep the Portainer stack name and named volume during redeploys. The app applies pending PostgreSQL migrations at startup.

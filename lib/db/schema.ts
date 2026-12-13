@@ -335,6 +335,12 @@ export const appThreads = pgTable(
   (table) => [index("app_threads_app_id_idx").on(table.appId, table.updatedAt)],
 );
 
+export const postgresWriters = pgTable("postgres_writers", {
+  connectionId: uuid("connection_id").primaryKey().references(() => dataConnections.id, { onDelete: "cascade" }),
+  username: text("username").notNull(),
+  password: jsonb("password").$type<SealedSecret>().notNull(),
+});
+
 /**
  * A sign-in that's been started and not yet finished (an MCP server's OAuth,
  * Google Ads through Composio): kept from sending the browser to the sign-in
